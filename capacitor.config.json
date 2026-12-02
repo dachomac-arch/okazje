@@ -1,0 +1,16 @@
+{
+  "appId": "pl.dachowski.okazje",
+  "appName": "Mapa okazji",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  }
+}
