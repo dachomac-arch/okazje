@@ -7,7 +7,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const safeUrl=u=>/^https:\/\//.test(String(u||""))?String(u):"";
 const STATUS=["Nowa","W rozmowach","Czeka na mnie","Czeka na nich","Wstrzymana","Zamknięta sukcesem","Odrzucona"];
 const TYPES=["Sprzedaż","Partnerstwo","Inwestycja","Finansowanie","Przetarg","Wydarzenie","Doradztwo","Inne"];
-const CATS=["Kosmos i satelity","Obronność i bezpieczeństwo","Energetyka","Geoinformacja i dane","Technologie cyfrowe","Infrastruktura i budownictwo","Finanse i inwestycje","Rząd i instytucje","Organizacje międzynarodowe","Fundacje i filantropia","Media i komunikacja","Nauka i edukacja","Wydarzenia i konferencje","Inne"];
+const CATS=()=>[...new Set(S.deals.map(d=>(d.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pl"));
 const COLORS=["#2e6f8e","#e3120b","#b8860b","#2f7a4f","#6b4c9a","#1f8a78","#8a5a3c","#b0466e","#4a5a68","#c46a1a"];
 const PROFILE="Maciej Dachowski, Warszawa. Dyrektor programu polityki zagranicznej w Fundacji im. Kazimierza Pułaskiego (koordynuje Warsaw Security Forum), doradca zarządu Creotech Instruments ds. rynków pozaeuropejskich (sektor kosmiczny, obserwacja Ziemi, SAR), współpracuje z GIS Partners (geoinformatyka, przetargi), Fundacją Omenaa (Afryka, Ghana, filantropia), WB Group (obronność), Kancelarią Draba (zgodność, sprawy rządowe) i Instytutem Sobieskiego. Regiony: Azja Środkowa, Kaukaz, Ukraina, Zatoka, Afryka, Azja Południowo-Wschodnia, Ameryka Łacińska. Wcześniej ONZ, OBWE i dyplomacja.";
 const STYLE="Pisz po polsku, rzeczowo, bez myślników i dwukropków jako interpunkcji, bez pogrubień. Oceny stopniuj.";
@@ -48,7 +48,7 @@ function renderStats(){const open=S.deals.filter(d=>!["Zamknięta sukcesem","Odr
  const nin=S.inbox.filter(x=>(x.status||"nowa")==="nowa").length;$("#inCount").hidden=!nin;$("#inCount").textContent=nin;
  $("#stats").innerHTML=[["Okazje w toku",open.length],["Czeka na ciebie",mine],["Synergie do oceny",S.syns.filter(y=>y.status==="nowa").length],["Źródła",S.sources.length]].map(([l,v])=>`<div><b>${v}</b>${esc(l)}</div>`).join("");
  $("#legend").innerHTML=S.sources.filter(s=>S.deals.some(d=>d.sourceId===s.id)).map(s=>`<span><i style="background:${colOf(s.id)}"></i>${esc(s.name)}</span>`).join("")+(S.syns.length?`<span><i style="background:#e3120b;border-radius:0;height:3px;width:16px"></i>synergia</span>`:"")}
-function fillSelects(){const v=$("#fSrc").value,w=$("#fSt").value,c=$("#fCat").value;$("#fCat").innerHTML=`<option value="">Wszystkie kategorie</option>`+CATS.map(x=>`<option>${x}</option>`).join("");$("#fCat").value=c;$("#fSrc").innerHTML=`<option value="">Wszystkie źródła</option>`+S.sources.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");$("#fSrc").value=v;
+function fillSelects(){const v=$("#fSrc").value,w=$("#fSt").value,c=$("#fCat").value;$("#fCat").innerHTML=`<option value="">Wszystkie kategorie</option>`+CATS().map(x=>`<option>${esc(x)}</option>`).join("");$("#fCat").value=c;$("#fSrc").innerHTML=`<option value="">Wszystkie źródła</option>`+S.sources.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");$("#fSrc").value=v;
  $("#fSt").innerHTML=`<option value="">Każdy status</option>`+STATUS.map(s=>`<option>${s}</option>`).join("");$("#fSt").value=w}
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l");
 function dealHay(d){return norm([d.title,d.category,d.company,d.desc,d.country,d.sector,d.type,d.profile,(srcOf(d.sourceId)||{}).name,(d.people||[]).map(p=>[p.name,p.role,p.email].join(" ")).join(" ")].join(" "))}
@@ -148,7 +148,7 @@ function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).inclu
  $("#sheet").innerHTML=`<button class="x" id="xx" aria-label="Zamknij">×</button><div class="meta"><span class="src" style="color:${colOf(d.sourceId)}">${esc((srcOf(d.sourceId)||{}).name||"")}</span>${d.created?`<span>dodano ${esc(d.created.slice(0,10))}</span>`:""}${d.origin?`<span>z ${esc(d.origin)}</span>`:""}</div>
  <h2>${esc(d.title||"Nowa okazja")}</h2>
  <div class="f"><label for="e_title">Tytuł</label><input id="e_title" value="${esc(d.title)}" placeholder="Co to za propozycja"></div>
- <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Wybierz</option>${opt(CATS,d.category)}</select></div>
+ <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Bez kategorii</option>${opt(CATS(),d.category)}<option value="__new">Nowa kategoria…</option></select><input id="e_catNew" placeholder="Nazwa nowej kategorii" hidden style="margin-top:6px"></div>
  <div class="two"><div class="f"><label for="e_src">Skąd mam</label><select id="e_src"><option value="">Wybierz</option>${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}<option value="__new">Nowe źródło…</option></select><input id="e_srcNew" placeholder="Nazwa nowego źródła" hidden style="margin-top:6px"></div>
  <div class="f"><label for="e_company">Firma lub instytucja</label><input id="e_company" value="${esc(d.company)}"></div></div>
  <div class="f"><label for="e_url">Link do firmy lub propozycji</label><div style="display:flex;gap:6px"><input id="e_url" value="${esc(d.url)}" placeholder="https://"><button class="btn sm ghost" id="fromUrl" >Uzupełnij z linku</button></div></div>
@@ -163,14 +163,14 @@ function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).inclu
  ${d.profile?`<div class="sec"><h3>O firmie</h3><div class="ai">${esc(d.profile)}</div></div>`:""}
  ${synsOf.length?`<div class="sec"><h3>Synergie</h3>${synsOf.map(y=>`<p><b>${esc(y.title)}</b>. ${esc(y.why)}</p>`).join("")}</div>`:""}
  ${(d.funding||[]).length?`<div class="sec"><h3>Możliwe finansowanie</h3>${d.funding.map(f=>`<p><b>${safeUrl(f.url)?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}</b>${f.deadline?` (nabór do ${esc(f.deadline)})`:""}. ${esc(f.why)}</p>`).join("")}</div>`:""}`;
- $("#e_src").onchange=()=>{const n=$("#e_src").value==="__new";$("#e_srcNew").hidden=!n;if(n)$("#e_srcNew").focus()};$("#xx").onclick=closeSheet;$("#addP").onclick=()=>{readForm();cur.people=(cur.people||[]).concat([{}]);drawSheet()};
+ $("#e_category").onchange=()=>{const n=$("#e_category").value==="__new";$("#e_catNew").hidden=!n;if(n)$("#e_catNew").focus()};$("#e_src").onchange=()=>{const n=$("#e_src").value==="__new";$("#e_srcNew").hidden=!n;if(n)$("#e_srcNew").focus()};$("#xx").onclick=closeSheet;$("#addP").onclick=()=>{readForm();cur.people=(cur.people||[]).concat([{}]);drawSheet()};
  $$("#ppl [data-rm]").forEach(b=>b.onclick=()=>{readForm();cur.people.splice(+b.dataset.rm,1);drawSheet()});
  $("#saveD").onclick=saveDeal;if($("#delD"))$("#delD").onclick=delDeal;if($("#synD"))$("#synD").onclick=()=>findSyn(cur.id);if($("#funD"))$("#funD").onclick=()=>findFunding(cur.id);
  $("#fromUrl").onclick=fromUrl;micFor($("#descMic"),txt=>{const a=$("#e_desc");a.value=(a.value?a.value+" ":"")+txt})}
 const pplRow=(p,i)=>`<div class="ppl" data-p="${i}"><input placeholder="Imię i nazwisko" data-k="name" value="${esc(p.name)}"><input placeholder="Rola" data-k="role" value="${esc(p.role)}"><input placeholder="E-mail" data-k="email" value="${esc(p.email)}"><input placeholder="Telefon" data-k="phone" value="${esc(p.phone)}"><button data-rm="${i}" aria-label="Usuń osobę">×</button></div>`;
 function readForm(){for(const k of ["title","category","company","url","desc","country","sector","type","status","deadline","value","next"])cur[k]=$("#e_"+k).value.trim();cur.sourceId=$("#e_src").value;
  cur.people=$$("#ppl .ppl").map(r=>Object.fromEntries($$(`#ppl [data-p="${r.dataset.p}"] input`).map(i=>[i.dataset.k,i.value.trim()]))).filter(p=>p.name||p.email||p.phone)}
-async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}if(cur.sourceId==="__new"){const nm=$("#e_srcNew").value.trim();if(!nm){toast("Wpisz nazwę nowego źródła");return}cur.sourceId=await save("sources",null,{name:nm,kind:"moje",url:"",color:COLORS[S.sources.length%COLORS.length]})}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
+async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}if(cur.category==="__new"){const nc=$("#e_catNew").value.trim();if(!nc){toast("Wpisz nazwę nowej kategorii");return}cur.category=nc}if(cur.sourceId==="__new"){const nm=$("#e_srcNew").value.trim();if(!nm){toast("Wpisz nazwę nowego źródła");return}cur.sourceId=await save("sources",null,{name:nm,kind:"moje",url:"",color:COLORS[S.sources.length%COLORS.length]})}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
  if(isNew&&AI()&&navigator.onLine){drawSheet();findSyn(nid)}else drawSheet()}
 async function delDeal(){const b=$("#delD");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Na pewno usunąć?";return}
  remove("deals",cur.id);toast("Usunięto");closeSheet()}
@@ -194,8 +194,8 @@ function pageText(html){const d=new DOMParser().parseFromString(String(html),"te
  const meta=[...d.querySelectorAll('meta[name="description"],meta[property="og:description"]')].map(m=>m.content).join(" ");return((d.title||"")+"\n"+meta+"\n"+(d.body?d.body.innerText||d.body.textContent:"")).replace(/\s+/g," ").slice(0,15000)}
 async function fromUrl(){readForm();const u=safeUrl(cur.url)||(/^http:\/\//.test(cur.url)?cur.url:"");if(!u){toast("Wklej link do strony firmy");return}if(!needAI())return;aiBusy("Czytam stronę…");
  try{let page="";try{page=pageText(await http(u,{type:"text",headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) MapaOkazji"}}))}catch(e){}
-  const j=await askJSON(`${STYLE}\nUzupełnij dane firmy dla notatnika okazji biznesowych. ${page?"Oprzyj się na treści strony poniżej.":"Strony nie udało się pobrać, sprawdź firmę w wyszukiwarce."} Zwróć wyłącznie JSON {"firma":"","kraj":"","branza":"","kategoria":"jedna z: ${CATS.join(", ")}","o_firmie":"3 do 5 zdań, czym się zajmuje, dla kogo, skala i co może być ciekawe dla doradcy z profilem: ${PROFILE.slice(0,300)}"}\nAdres ${u}\n${page}`,page?{}:{tools:[SEARCH]});
-  if(!cur.company&&j.firma)cur.company=j.firma;if(!cur.country&&j.kraj)cur.country=j.kraj;if(!cur.sector&&j.branza)cur.sector=j.branza;if(!cur.category&&CATS.includes(j.kategoria))cur.category=j.kategoria;cur.profile=j.o_firmie||cur.profile;
+  const j=await askJSON(`${STYLE}\nUzupełnij dane firmy dla notatnika okazji biznesowych. ${page?"Oprzyj się na treści strony poniżej.":"Strony nie udało się pobrać, sprawdź firmę w wyszukiwarce."} Zwróć wyłącznie JSON {"firma":"","kraj":"","branza":"","kategoria":"${CATS().length?"jedna z: "+CATS().join(", ")+", albo pusto":"pusto"}","o_firmie":"3 do 5 zdań, czym się zajmuje, dla kogo, skala i co może być ciekawe dla doradcy z profilem: ${PROFILE.slice(0,300)}"}\nAdres ${u}\n${page}`,page?{}:{tools:[SEARCH]});
+  if(!cur.company&&j.firma)cur.company=j.firma;if(!cur.country&&j.kraj)cur.country=j.kraj;if(!cur.sector&&j.branza)cur.sector=j.branza;if(!cur.category&&CATS().includes(j.kategoria))cur.category=j.kategoria;cur.profile=j.o_firmie||cur.profile;
   drawSheet();toast("Uzupełniono, sprawdź i zapisz")}
  catch(e){aiDone("Nie udało się. "+errTxt(e))}}
 async function findSyn(id,quiet){const d=dealOf(id);if(!d||!AI()||!navigator.onLine)return 0;const others=S.deals.filter(x=>x.id!==id&&x.status!=="Odrzucona");if(!others.length){if(!quiet)aiDone("To pierwsza propozycja w bazie, synergie pojawią się, gdy dojdą kolejne.");return 0}
@@ -262,9 +262,9 @@ $("#ver").textContent="Mapa okazji 1."+BUILD;
 /* ---- start ---- */
 const SEEDED=["pulaski","creotech","gis","omenaa","wb","draba","sobieski","kig","znajomi","wydarzenia"];
 derive();renderAll();route();drawKey();drawSync();
-let cleaned=false;try{cleaned=localStorage.getItem("ok_noseed")==="1"}catch(e){}
-function dropSeeds(){if(cleaned)return;let n=0;for(const id of SEEDED){const r=DB.sources[id];if(r&&!r.deleted&&!S.deals.some(d=>d.sourceId===id)){DB.sources[id]={deleted:true,updated:new Date().toISOString()};n++}}
- cleaned=true;try{localStorage.setItem("ok_noseed","1")}catch(e){}if(n)changed()}
+let cleaned=false;try{cleaned=localStorage.getItem("ok_noseed2")==="1"}catch(e){}
+function dropSeeds(){if(cleaned)return;let n=0;for(const id of SEEDED){const r=DB.sources[id];if(r&&!r.deleted){DB.sources[id]={deleted:true,updated:new Date().toISOString()};n++}}
+ cleaned=true;try{localStorage.setItem("ok_noseed2","1")}catch(e){}if(n)changed()}
 addEventListener("online",()=>{drawSync();sync(true)});addEventListener("offline",drawSync);
 if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#propozycje")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
 sync(true).then(dropSeeds);if(!GH().tok)dropSeeds();setInterval(()=>sync(true),5*60000);
