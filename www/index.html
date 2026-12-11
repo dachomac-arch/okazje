@@ -102,7 +102,8 @@ main.band{padding-bottom:calc(var(--bot) + 40px)}
 <header class="band"><div class="wrap">
  <span class="tab-red">Notatnik doradcy</span><div class="sync" id="sync"><i></i><span>…</span></div>
  <div class="top"><h1>Mapa okazji</h1>
-  <button class="btn red" id="addBtn">Dodaj okazję</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" id="addBtn">Dodaj okazję</button><button class="btn ghost" id="docBtn">Z dokumentu</button><input type="file" id="docIn" hidden multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.eml,.md,.csv,image/*,application/pdf"></div></div>
+ <p class="busy" id="docMsg" hidden></p>
  <div class="stats" id="stats"></div>
 </div></header>
 <section class="band" id="mapSec" style="padding-top:0" hidden><div class="wrap">

@@ -141,14 +141,14 @@ async function sync(quiet){const {repo,tok,path}=GH();if(!tok||!navigator.onLine
 /* ---- karta propozycji ---- */
 let cur=null;
 function openDeal(id){fromInbox=null;cur=id?JSON.parse(JSON.stringify(dealOf(id)||{})):{status:"Nowa",type:"Partnerstwo",people:[],sourceId:""};drawSheet();$("#side").classList.add("on")}
-function closeSheet(){$("#side").classList.remove("on");cur=null;fromInbox=null}
+function closeSheet(){docQueue=[];$("#side").classList.remove("on");cur=null;fromInbox=null}
 $("#side").onclick=e=>{if(e.target.id==="side")closeSheet()};addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 const opt=(arr,v)=>arr.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("");
 function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).includes(d.id)&&y.status!=="odrzucona");
  $("#sheet").innerHTML=`<button class="x" id="xx" aria-label="Zamknij">×</button><div class="meta"><span class="src" style="color:${colOf(d.sourceId)}">${esc((srcOf(d.sourceId)||{}).name||"")}</span>${d.created?`<span>dodano ${esc(d.created.slice(0,10))}</span>`:""}${d.origin?`<span>z ${esc(d.origin)}</span>`:""}</div>
  <h2>${esc(d.title||"Nowa okazja")}</h2>
  <div class="f"><label for="e_title">Tytuł</label><input id="e_title" value="${esc(d.title)}" placeholder="Co to za propozycja"></div>
- <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Bez kategorii</option>${opt(CATS(),d.category)}<option value="__new">Nowa kategoria…</option></select><input id="e_catNew" placeholder="Nazwa nowej kategorii" hidden style="margin-top:6px"></div>
+ <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Bez kategorii</option>${opt([...new Set([...CATS(),d.category].filter(Boolean))],d.category)}<option value="__new">Nowa kategoria…</option></select><input id="e_catNew" placeholder="Nazwa nowej kategorii" hidden style="margin-top:6px"></div>
  <div class="two"><div class="f"><label for="e_src">Skąd mam</label><select id="e_src"><option value="">Wybierz</option>${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}<option value="__new">Nowe źródło…</option></select><input id="e_srcNew" placeholder="Nazwa nowego źródła" hidden style="margin-top:6px"></div>
  <div class="f"><label for="e_company">Firma lub instytucja</label><input id="e_company" value="${esc(d.company)}"></div></div>
  <div class="f"><label for="e_url">Link do firmy lub propozycji</label><div style="display:flex;gap:6px"><input id="e_url" value="${esc(d.url)}" placeholder="https://"><button class="btn sm ghost" id="fromUrl" >Uzupełnij z linku</button></div></div>
@@ -171,6 +171,7 @@ const pplRow=(p,i)=>`<div class="ppl" data-p="${i}"><input placeholder="Imię i 
 function readForm(){for(const k of ["title","category","company","url","desc","country","sector","type","status","deadline","value","next"])cur[k]=$("#e_"+k).value.trim();cur.sourceId=$("#e_src").value;
  cur.people=$$("#ppl .ppl").map(r=>Object.fromEntries($$(`#ppl [data-p="${r.dataset.p}"] input`).map(i=>[i.dataset.k,i.value.trim()]))).filter(p=>p.name||p.email||p.phone)}
 async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}if(cur.category==="__new"){const nc=$("#e_catNew").value.trim();if(!nc){toast("Wpisz nazwę nowej kategorii");return}cur.category=nc}if(cur.sourceId==="__new"){const nm=$("#e_srcNew").value.trim();if(!nm){toast("Wpisz nazwę nowego źródła");return}cur.sourceId=await save("sources",null,{name:nm,kind:"moje",url:"",color:COLORS[S.sources.length%COLORS.length]})}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
+ if(docQueue.length){const nx=docQueue.shift();cur=nx;drawSheet();toast(`Zapisano. Następna okazja z dokumentu (zostało ${docQueue.length+1})`);if(isNew&&AI()&&navigator.onLine)findSyn(nid,true);return}
  if(isNew&&AI()&&navigator.onLine){drawSheet();findSyn(nid)}else drawSheet()}
 async function delDeal(){const b=$("#delD");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Na pewno usunąć?";return}
  remove("deals",cur.id);toast("Usunięto");closeSheet()}
@@ -213,6 +214,38 @@ async function findFunding(id){if(!needAI())return;const d=dealOf(id);aiBusy("Sz
  try{const j=await askJSON(`${PROFILE}\n${STYLE}\nWyszukaj w sieci aktualne źródła finansowania (granty, fundusze UE, programy rządowe, banki rozwoju, agencje kredytów eksportowych, fundusze inwestycyjne) dla tej propozycji i wybierz do 5 realnych, z linkiem do strony programu. Propozycja ${JSON.stringify(brief(d))}\nNa końcu zwróć wyłącznie JSON {"fin":[{"name":"","url":"https://...","deadline":"jeśli podany","why":"jedno zdanie, dlaczego pasuje"}]}`,{tools:[SEARCH]});
   const fin=(j.fin||[]).filter(f=>f.name);await save("deals",id,{funding:fin});cur.funding=fin;drawSheet();aiDone(fin.length?"":"Nie znalazłem pasującego finansowania.")}
  catch(e){aiDone("Nie udało się. "+errTxt(e))}}
+
+/* ---- okazje z dokumentów ---- */
+let docQueue=[];
+const b64buf=buf=>{let s="";const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)};
+async function unzip(buf,want){const dv=new DataView(buf),u8=new Uint8Array(buf),out={};let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("Uszkodzony plik");
+ let n=dv.getUint16(e+10,true),p=dv.getUint32(e+16,true);const td=new TextDecoder();
+ for(let i=0;i<n;i++){const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+  const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!want(name))continue;
+  const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u8.subarray(ds,ds+csz);
+  if(meth===0)out[name]=td.decode(raw);else if(meth===8)out[name]=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()}
+ return out}
+const xmlText=(x,tag)=>[...x.matchAll(new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`,"g"))].map(m=>m[1]).join(" ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+async function fileBlocks(f){const ext=(f.name.split(".").pop()||"").toLowerCase(),buf=await f.arrayBuffer();
+ if(ext==="pdf"||f.type==="application/pdf")return[{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64buf(buf)}}];
+ if(/^image\//.test(f.type)){const mt=["image/jpeg","image/png","image/gif","image/webp"].includes(f.type)?f.type:"image/jpeg";return[{type:"image",source:{type:"base64",media_type:mt,data:b64buf(buf)}}]}
+ if(ext==="pptx"){const z=await unzip(buf,n=>/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/.test(n));const num=n=>+(n.match(/(\d+)\.xml$/)||[0,0])[1];
+  const t=Object.keys(z).filter(n=>n.includes("/slides/")).sort((a,b)=>num(a)-num(b)).map(n=>`Slajd ${num(n)}. ${xmlText(z[n],"a:t")}`).join("\n");return[{type:"text",text:t}]}
+ if(ext==="docx"){const z=await unzip(buf,n=>n==="word/document.xml");return[{type:"text",text:(z["word/document.xml"]||"").replace(/<\/w:p>/g,"\n").replace(/<w:tab\/>/g," ").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}]}
+ if(ext==="xlsx"){const z=await unzip(buf,n=>n==="xl/sharedStrings.xml");return[{type:"text",text:xmlText(z["xl/sharedStrings.xml"]||"","t")}]}
+ return[{type:"text",text:new TextDecoder().decode(buf)}]}
+$("#docBtn").onclick=()=>{if(!needAI())return;$("#docIn").value="";$("#docIn").click()};
+$("#docIn").onchange=async()=>{const files=[...$("#docIn").files];if(!files.length)return;const m=$("#docMsg");m.hidden=false;$("#docBtn").disabled=true;
+ try{const content=[];for(const f of files){m.textContent=`Czytam ${f.name}…`;content.push({type:"text",text:`Plik: ${f.name}`});const bl=await fileBlocks(f);for(const b of bl)content.push(b.type==="text"?{type:"text",text:b.text.slice(0,120000)}:b)}
+  m.textContent="Claude wyciąga okazje z dokumentu…";
+  content.push({type:"text",text:`${PROFILE}\n${STYLE}\nTo dokumenty, które Maciej dostał (prezentacje, oferty, pisma, notatki). Wyciągnij z nich konkretne okazje biznesowe do jego notatnika, zwykle jedną na firmę lub projekt, najwyżej 6. Kategorię wybierz z jego listy (${CATS().join(", ")||"lista jest pusta"}), a jeśli nic nie pasuje, zaproponuj krótką nową nazwę po polsku. Zwróć wyłącznie JSON {"okazje":[{"tytul":"krótko po polsku","firma":"","url":"https://... jeśli jest w dokumencie","kategoria":"","kraj":"","branza":"","rodzaj":"jedno z ${TYPES.join(", ")}","opis":"3 do 5 zdań, na czym polega okazja i czego oczekują","o_firmie":"2 do 3 zdań, czym jest firma","termin":"RRRR-MM-DD jeśli podany","nastepny_krok":"jedno zdanie","osoby":[{"name":"","role":"","email":"","phone":""}]}]}`});
+  const r=await claude({messages:[{role:"user",content}],max_tokens:6000});const t=txtOf(r);const mm=t.match(/\{[\s\S]*\}/);if(!mm)throw new Error("Brak odpowiedzi");const j=JSON.parse(mm[0]);
+  const names=files.map(f=>f.name).join(", ");
+  docQueue=(j.okazje||[]).filter(o=>o.tytul||o.firma).map(o=>({status:"Nowa",type:TYPES.includes(o.rodzaj)?o.rodzaj:"Partnerstwo",sourceId:"",title:o.tytul||o.firma,company:o.firma||"",url:safeUrl(o.url),category:(o.kategoria||"").trim(),country:o.kraj||"",sector:o.branza||"",desc:o.opis||"",profile:o.o_firmie||"",deadline:/^\d{4}-\d\d-\d\d$/.test(o.termin||"")?o.termin:"",next:o.nastepny_krok||"",people:(o.osoby||[]).filter(p=>p&&(p.name||p.email)),origin:"dokument "+names}));
+  m.hidden=true;if(!docQueue.length){toast("Nie znalazłem w dokumencie konkretnej okazji");return}
+  fromInbox=null;cur=docQueue.shift();drawSheet();$("#side").classList.add("on");toast(docQueue.length?`Znalazłem ${docQueue.length+1} okazje. Sprawdź, wybierz skąd masz i zapisz`:"Sprawdź, wybierz skąd masz i zapisz")}
+ catch(e){m.textContent="Nie udało się odczytać dokumentu. "+errTxt(e)}
+ finally{$("#docBtn").disabled=false}};
 
 /* ---- asystent ---- */
 let turns=[],speak=localStorage.getItem("ok_spk")==="1";
