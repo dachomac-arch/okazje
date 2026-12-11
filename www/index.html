@@ -97,12 +97,24 @@ main.band{padding-bottom:calc(var(--bot) + 40px)}
 .card .f input{font-size:16px}
 .figbar{margin-bottom:8px}.seg{display:inline-flex;background:var(--panel);border-radius:4px;padding:3px}.seg button{border:0;background:none;padding:6px 12px;min-height:36px;border-radius:3px;font-size:14px;font-weight:500;color:var(--mut)}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}
 .fig .grp{font:600 13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+#addScrim{position:fixed;inset:0;background:#0006;z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}#addScrim.on{opacity:1;pointer-events:auto}
+#addSheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px #0003;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);max-height:90vh;overflow-y:auto;padding:0 18px calc(var(--bot) + 22px);max-width:640px;margin:0 auto}
+#addSheet.on{transform:none}
+#addSheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:10px auto 12px}
+#addSheet h3{font-size:24px}#addSheet .lead{color:var(--mut);font-size:14px;margin:2px 0 14px}
+.tiles{display:grid;gap:10px}
+.tile{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px;min-height:64px}
+.tile:active{transform:scale(.98)}
+.tile .ti{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center}
+.tile svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile b{display:block;font-size:16px}.tile small{display:block;color:var(--mut);font-size:13px}
+#linkRow{display:flex;gap:8px;margin-top:12px}#linkRow input{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:4px;padding:8px 10px;font-size:16px}
 </style></head>
 <body>
 <header class="band"><div class="wrap">
  <span class="tab-red">Notatnik doradcy</span><div class="sync" id="sync"><i></i><span>…</span></div>
  <div class="top"><h1>Mapa okazji</h1>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn red" id="addBtn">Dodaj okazję</button><button class="btn ghost" id="docBtn">Z dokumentu</button><input type="file" id="docIn" hidden multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.eml,.md,.csv,image/*,application/pdf"></div></div>
+  <button class="btn red" id="addBtn">Dodaj okazję</button></div>
  <p class="busy" id="docMsg" hidden></p>
  <div class="stats" id="stats"></div>
 </div></header>
@@ -146,6 +158,20 @@ main.band{padding-bottom:calc(var(--bot) + 40px)}
  </section>
 </div></main>
 <div class="side" id="side"><div class="sheet" id="sheet"></div></div>
+<div id="addScrim"></div>
+<div id="addSheet" aria-hidden="true"><div class="grab"></div>
+ <h3>Dodaj okazję</h3><p class="lead">Jak chcesz ją dodać?</p>
+ <div class="tiles">
+  <button class="tile" data-add="manual"><span class="ti" style="background:#1c3345"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span><b>Ręcznie</b><small>Wpisujesz firmę i opis sam</small></span></button>
+  <button class="tile" data-add="doc"><span class="ti" style="background:#e3120b"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span><span><b>Z dokumentu</b><small>PDF, prezentacja, Word, Excel, kilka plików naraz</small></span></button>
+  <button class="tile" data-add="photo"><span class="ti" style="background:#2e6f8e"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b>Ze zdjęcia</b><small>Wizytówka, slajd, pismo, zrzut ekranu</small></span></button>
+  <button class="tile" data-add="link"><span class="ti" style="background:#b8860b"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span><b>Z linku</b><small>Strona firmy, Claude opisze ją sam</small></span></button>
+ </div>
+ <div id="linkRow" hidden><input id="linkIn" type="url" placeholder="https://"><button class="btn red" id="linkGo">Dalej</button></div>
+ <p class="busy" id="docMsg" hidden></p>
+ <input type="file" id="docIn" hidden multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.eml,.md,.csv,image/*,application/pdf">
+ <input type="file" id="camIn" hidden accept="image/*" capture="environment">
+</div>
 <div id="toast"></div>
 <script src="app.js"></script>
 </body>

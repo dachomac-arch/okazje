@@ -234,8 +234,17 @@ async function fileBlocks(f){const ext=(f.name.split(".").pop()||"").toLowerCase
  if(ext==="docx"){const z=await unzip(buf,n=>n==="word/document.xml");return[{type:"text",text:(z["word/document.xml"]||"").replace(/<\/w:p>/g,"\n").replace(/<w:tab\/>/g," ").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}]}
  if(ext==="xlsx"){const z=await unzip(buf,n=>n==="xl/sharedStrings.xml");return[{type:"text",text:xmlText(z["xl/sharedStrings.xml"]||"","t")}]}
  return[{type:"text",text:new TextDecoder().decode(buf)}]}
-$("#docBtn").onclick=()=>{if(!needAI())return;$("#docIn").value="";$("#docIn").click()};
-$("#docIn").onchange=async()=>{const files=[...$("#docIn").files];if(!files.length)return;const m=$("#docMsg");m.hidden=false;$("#docBtn").disabled=true;
+function openAddSheet(){$("#linkRow").hidden=true;$("#docMsg").hidden=true;$("#addSheet").classList.add("on");$("#addScrim").classList.add("on")}
+function closeAddSheet(){$("#addSheet").classList.remove("on");$("#addScrim").classList.remove("on")}
+$("#addScrim").onclick=closeAddSheet;
+$$("#addSheet [data-add]").forEach(b=>b.onclick=()=>{const k=b.dataset.add;
+ if(k==="manual"){closeAddSheet();openDeal(null);return}
+ if(k==="link"){$("#linkRow").hidden=false;$("#linkIn").focus();return}
+ if(!needAI())return;const inp=k==="doc"?$("#docIn"):$("#camIn");inp.value="";inp.click()});
+$("#linkGo").onclick=()=>{const u=$("#linkIn").value.trim();if(!u)return;closeAddSheet();openDeal(null);$("#e_url").value=u;$("#linkIn").value="";fromUrl()};
+$("#camIn").onchange=()=>readDocs([...$("#camIn").files]);
+$("#docIn").onchange=()=>readDocs([...$("#docIn").files]);
+async function readDocs(files){if(!files.length)return;const m=$("#docMsg");m.hidden=false;$$("#addSheet .tile").forEach(t=>t.disabled=true);
  try{const content=[];for(const f of files){m.textContent=`Czytam ${f.name}…`;content.push({type:"text",text:`Plik: ${f.name}`});const bl=await fileBlocks(f);for(const b of bl)content.push(b.type==="text"?{type:"text",text:b.text.slice(0,120000)}:b)}
   m.textContent="Claude wyciąga okazje z dokumentu…";
   content.push({type:"text",text:`${PROFILE}\n${STYLE}\nTo dokumenty, które Maciej dostał (prezentacje, oferty, pisma, notatki). Wyciągnij z nich konkretne okazje biznesowe do jego notatnika, zwykle jedną na firmę lub projekt, najwyżej 6. Kategorię wybierz z jego listy (${CATS().join(", ")||"lista jest pusta"}), a jeśli nic nie pasuje, zaproponuj krótką nową nazwę po polsku. Zwróć wyłącznie JSON {"okazje":[{"tytul":"krótko po polsku","firma":"","url":"https://... jeśli jest w dokumencie","kategoria":"","kraj":"","branza":"","rodzaj":"jedno z ${TYPES.join(", ")}","opis":"3 do 5 zdań, na czym polega okazja i czego oczekują","o_firmie":"2 do 3 zdań, czym jest firma","termin":"RRRR-MM-DD jeśli podany","nastepny_krok":"jedno zdanie","osoby":[{"name":"","role":"","email":"","phone":""}]}]}`});
@@ -243,9 +252,9 @@ $("#docIn").onchange=async()=>{const files=[...$("#docIn").files];if(!files.leng
   const names=files.map(f=>f.name).join(", ");
   docQueue=(j.okazje||[]).filter(o=>o.tytul||o.firma).map(o=>({status:"Nowa",type:TYPES.includes(o.rodzaj)?o.rodzaj:"Partnerstwo",sourceId:"",title:o.tytul||o.firma,company:o.firma||"",url:safeUrl(o.url),category:(o.kategoria||"").trim(),country:o.kraj||"",sector:o.branza||"",desc:o.opis||"",profile:o.o_firmie||"",deadline:/^\d{4}-\d\d-\d\d$/.test(o.termin||"")?o.termin:"",next:o.nastepny_krok||"",people:(o.osoby||[]).filter(p=>p&&(p.name||p.email)),origin:"dokument "+names}));
   m.hidden=true;if(!docQueue.length){toast("Nie znalazłem w dokumencie konkretnej okazji");return}
-  fromInbox=null;cur=docQueue.shift();drawSheet();$("#side").classList.add("on");toast(docQueue.length?`Znalazłem ${docQueue.length+1} okazje. Sprawdź, wybierz skąd masz i zapisz`:"Sprawdź, wybierz skąd masz i zapisz")}
+  closeAddSheet();fromInbox=null;cur=docQueue.shift();drawSheet();$("#side").classList.add("on");toast(docQueue.length?`Znalazłem ${docQueue.length+1} okazje. Sprawdź, wybierz skąd masz i zapisz`:"Sprawdź, wybierz skąd masz i zapisz")}
  catch(e){m.textContent="Nie udało się odczytać dokumentu. "+errTxt(e)}
- finally{$("#docBtn").disabled=false}};
+ finally{$$("#addSheet .tile").forEach(t=>t.disabled=false)}}
 
 /* ---- asystent ---- */
 let turns=[],speak=localStorage.getItem("ok_spk")==="1";
@@ -283,7 +292,7 @@ if(P.TextToSpeech){const b=$("#spk");b.hidden=false;const d=()=>{b.textContent=s
 /* ---- źródła i ustawienia ---- */
 $("#nsAdd").onclick=async()=>{const name=$("#nsN").value.trim();if(!name)return;const url=$("#nsU").value.trim();
  await save("sources",null,{name,kind:$("#nsK").value,url,color:COLORS[S.sources.length%COLORS.length]});$("#nsN").value=$("#nsU").value="";toast("Dodano źródło")};
-$("#addBtn").onclick=()=>openDeal(null);
+$("#addBtn").onclick=openAddSheet;
 const drawKey=()=>{$("#keyState").textContent=AI()?"Klucz zapisany":"Brak klucza"};
 $("#keySave").onclick=()=>{const k=$("#apiKey").value.trim();if(k)localStorage.setItem("ok_key",k);$("#apiKey").value="";drawKey();toast("Zapisano")};
 $("#ghRepo").value=GH().repo;
@@ -302,6 +311,6 @@ let cleaned=false;try{cleaned=localStorage.getItem("ok_noseed2")==="1"}catch(e){
 function dropSeeds(){if(cleaned)return;let n=0;for(const id of SEEDED){const r=DB.sources[id];if(r&&!r.deleted){DB.sources[id]={deleted:true,updated:new Date().toISOString()};n++}}
  cleaned=true;try{localStorage.setItem("ok_noseed2","1")}catch(e){}if(n)changed()}
 addEventListener("online",()=>{drawSync();sync(true)});addEventListener("offline",drawSync);
-if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#propozycje")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
+if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#addSheet").classList.contains("on"))closeAddSheet();else if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#propozycje")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
 sync(true).then(dropSeeds);if(!GH().tok)dropSeeds();setInterval(()=>sync(true),5*60000);
 }
