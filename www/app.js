@@ -70,8 +70,9 @@ function renderSyns(){const f=$("#fSyn").value;let arr=[...S.syns].sort((a,b)=>(
 function renderDues(){const t=today();const arr=S.deals.filter(d=>!["Zamknięta sukcesem","Odrzucona"].includes(d.status)&&(d.deadline||d.status==="Czeka na mnie")).sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999"));
  $("#dues").innerHTML=arr.length?arr.map(d=>`<div class="line" data-d="${esc(d.id)}"><span class="d ${d.deadline&&d.deadline<t?"late":""}">${esc(d.deadline||"bez daty")}</span><div><b>${esc(d.title)}</b><div class="note">${esc(d.next||"")}</div></div><div class="meta"><span class="chip st-${slug(d.status||"")}">${esc(d.status)}</span><span class="src" style="color:${colOf(d.sourceId)}">${esc((srcOf(d.sourceId)||{}).name||"")}</span></div></div>`).join(""):`<p class="note">Nic nie czeka. Termin i następny krok ustawiasz w karcie propozycji.</p>`;
  $$("#dues [data-d]").forEach(c=>c.onclick=()=>openDeal(c.dataset.d))}
-function renderSrcs(){$("#srcs").innerHTML=S.sources.map(s=>{const n=S.deals.filter(d=>d.sourceId===s.id).length;return `<article class="card" data-s="${esc(s.id)}"><div class="meta"><i style="width:12px;height:12px;border-radius:50%;background:${colOf(s.id)};display:inline-block"></i><span>${s.kind==="moje"?"moja współpraca":"źródło zewnętrzne"}</span></div><h3>${esc(s.name)}</h3><div class="meta">${n} propozycji${safeUrl(s.url)?` · <a href="${esc(s.url)}" target="_blank" rel="noopener">strona</a>`:""}</div></article>`}).join("")||`<p class="note">Brak źródeł.</p>`;
- $$("#srcs [data-s]").forEach(c=>c.onclick=e=>{if(e.target.closest("a"))return;$("#fSrc").value=c.dataset.s;location.hash="propozycje";renderDeals()})}
+function renderSrcs(){$("#srcs").innerHTML=S.sources.map(s=>{const n=S.deals.filter(d=>d.sourceId===s.id).length;return `<article class="card" data-s="${esc(s.id)}"><div class="meta"><i style="width:12px;height:12px;border-radius:50%;background:${colOf(s.id)};display:inline-block"></i><span>${s.kind==="moje"?"moja współpraca":"źródło zewnętrzne"}</span></div><h3>${esc(s.name)}</h3><div class="meta">${n} okazji${safeUrl(s.url)?` · <a href="${esc(s.url)}" target="_blank" rel="noopener">strona</a>`:""}</div>${n?"":`<button class="btn sm ghost" data-rmsrc="${esc(s.id)}" style="margin-top:8px">Usuń źródło</button>`}</article>`}).join("")||`<p class="note">Brak źródeł.</p>`;
+ $$("#srcs [data-rmsrc]").forEach(x=>x.onclick=e=>{e.stopPropagation();remove("sources",x.dataset.rmsrc);toast("Usunięto źródło")});
+ $$("#srcs [data-s]").forEach(c=>c.onclick=e=>{if(e.target.closest("a,button"))return;$("#fSrc").value=c.dataset.s;location.hash="propozycje";renderDeals()})}
 function renderInbox(){const f=$("#fIn").value;const arr=S.inbox.filter(x=>(x.status||"nowa")===f).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
  $("#inbox").innerHTML=arr.length?arr.map(x=>{const p=x.proposal||{};const sid=p.sourceId&&srcOf(p.sourceId)?p.sourceId:"";return `<article class="card" style="cursor:default"><div class="meta"><span class="chip ch-${slug(x.channel||"")}">${esc(x.channel)}</span><span>${esc(x.where||"")}</span>${x.date?`<span>${esc(String(x.date).slice(0,10))}</span>`:""}</div>
   <h3>${esc(p.title||x.subject||"Propozycja")}</h3><div class="meta">${x.from?`<span>od ${esc(x.from)}</span>`:""}${sid?`<span class="src" style="color:${colOf(sid)}">${esc(srcOf(sid).name)}</span>`:""}${p.company?`<span>${esc(p.company)}</span>`:""}</div>
@@ -139,7 +140,7 @@ async function sync(quiet){const {repo,tok,path}=GH();if(!tok||!navigator.onLine
 
 /* ---- karta propozycji ---- */
 let cur=null;
-function openDeal(id){fromInbox=null;cur=id?JSON.parse(JSON.stringify(dealOf(id)||{})):{status:"Nowa",type:"Partnerstwo",people:[],sourceId:(S.sources[0]||{}).id};drawSheet();$("#side").classList.add("on")}
+function openDeal(id){fromInbox=null;cur=id?JSON.parse(JSON.stringify(dealOf(id)||{})):{status:"Nowa",type:"Partnerstwo",people:[],sourceId:""};drawSheet();$("#side").classList.add("on")}
 function closeSheet(){$("#side").classList.remove("on");cur=null;fromInbox=null}
 $("#side").onclick=e=>{if(e.target.id==="side")closeSheet()};addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 const opt=(arr,v)=>arr.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("");
@@ -148,7 +149,7 @@ function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).inclu
  <h2>${esc(d.title||"Nowa okazja")}</h2>
  <div class="f"><label for="e_title">Tytuł</label><input id="e_title" value="${esc(d.title)}" placeholder="Co to za propozycja"></div>
  <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Wybierz</option>${opt(CATS,d.category)}</select></div>
- <div class="two"><div class="f"><label for="e_src">Skąd mam</label><select id="e_src">${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+ <div class="two"><div class="f"><label for="e_src">Skąd mam</label><select id="e_src"><option value="">Wybierz</option>${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}<option value="__new">Nowe źródło…</option></select><input id="e_srcNew" placeholder="Nazwa nowego źródła" hidden style="margin-top:6px"></div>
  <div class="f"><label for="e_company">Firma lub instytucja</label><input id="e_company" value="${esc(d.company)}"></div></div>
  <div class="f"><label for="e_url">Link do firmy lub propozycji</label><div style="display:flex;gap:6px"><input id="e_url" value="${esc(d.url)}" placeholder="https://"><button class="btn sm ghost" id="fromUrl" >Uzupełnij z linku</button></div></div>
  <div class="f"><label for="e_desc">Opis</label><textarea id="e_desc">${esc(d.desc)}</textarea><div><button class="mic" id="descMic" >Dyktuj opis</button></div></div>
@@ -162,14 +163,14 @@ function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).inclu
  ${d.profile?`<div class="sec"><h3>O firmie</h3><div class="ai">${esc(d.profile)}</div></div>`:""}
  ${synsOf.length?`<div class="sec"><h3>Synergie</h3>${synsOf.map(y=>`<p><b>${esc(y.title)}</b>. ${esc(y.why)}</p>`).join("")}</div>`:""}
  ${(d.funding||[]).length?`<div class="sec"><h3>Możliwe finansowanie</h3>${d.funding.map(f=>`<p><b>${safeUrl(f.url)?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`:esc(f.name)}</b>${f.deadline?` (nabór do ${esc(f.deadline)})`:""}. ${esc(f.why)}</p>`).join("")}</div>`:""}`;
- $("#xx").onclick=closeSheet;$("#addP").onclick=()=>{readForm();cur.people=(cur.people||[]).concat([{}]);drawSheet()};
+ $("#e_src").onchange=()=>{const n=$("#e_src").value==="__new";$("#e_srcNew").hidden=!n;if(n)$("#e_srcNew").focus()};$("#xx").onclick=closeSheet;$("#addP").onclick=()=>{readForm();cur.people=(cur.people||[]).concat([{}]);drawSheet()};
  $$("#ppl [data-rm]").forEach(b=>b.onclick=()=>{readForm();cur.people.splice(+b.dataset.rm,1);drawSheet()});
  $("#saveD").onclick=saveDeal;if($("#delD"))$("#delD").onclick=delDeal;if($("#synD"))$("#synD").onclick=()=>findSyn(cur.id);if($("#funD"))$("#funD").onclick=()=>findFunding(cur.id);
  $("#fromUrl").onclick=fromUrl;micFor($("#descMic"),txt=>{const a=$("#e_desc");a.value=(a.value?a.value+" ":"")+txt})}
 const pplRow=(p,i)=>`<div class="ppl" data-p="${i}"><input placeholder="Imię i nazwisko" data-k="name" value="${esc(p.name)}"><input placeholder="Rola" data-k="role" value="${esc(p.role)}"><input placeholder="E-mail" data-k="email" value="${esc(p.email)}"><input placeholder="Telefon" data-k="phone" value="${esc(p.phone)}"><button data-rm="${i}" aria-label="Usuń osobę">×</button></div>`;
 function readForm(){for(const k of ["title","category","company","url","desc","country","sector","type","status","deadline","value","next"])cur[k]=$("#e_"+k).value.trim();cur.sourceId=$("#e_src").value;
  cur.people=$$("#ppl .ppl").map(r=>Object.fromEntries($$(`#ppl [data-p="${r.dataset.p}"] input`).map(i=>[i.dataset.k,i.value.trim()]))).filter(p=>p.name||p.email||p.phone)}
-async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
+async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}if(cur.sourceId==="__new"){const nm=$("#e_srcNew").value.trim();if(!nm){toast("Wpisz nazwę nowego źródła");return}cur.sourceId=await save("sources",null,{name:nm,kind:"moje",url:"",color:COLORS[S.sources.length%COLORS.length]})}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
  if(isNew&&AI()&&navigator.onLine){drawSheet();findSyn(nid)}else drawSheet()}
 async function delDeal(){const b=$("#delD");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Na pewno usunąć?";return}
  remove("deals",cur.id);toast("Usunięto");closeSheet()}
@@ -249,7 +250,7 @@ if(P.TextToSpeech){const b=$("#spk");b.hidden=false;const d=()=>{b.textContent=s
 /* ---- źródła i ustawienia ---- */
 $("#nsAdd").onclick=async()=>{const name=$("#nsN").value.trim();if(!name)return;const url=$("#nsU").value.trim();
  await save("sources",null,{name,kind:$("#nsK").value,url,color:COLORS[S.sources.length%COLORS.length]});$("#nsN").value=$("#nsU").value="";toast("Dodano źródło")};
-$("#addBtn").onclick=()=>{if(!S.sources.length){toast("Najpierw dodaj źródło w zakładce Źródła");location.hash="zrodla";return}openDeal(null)};
+$("#addBtn").onclick=()=>openDeal(null);
 const drawKey=()=>{$("#keyState").textContent=AI()?"Klucz zapisany":"Brak klucza"};
 $("#keySave").onclick=()=>{const k=$("#apiKey").value.trim();if(k)localStorage.setItem("ok_key",k);$("#apiKey").value="";drawKey();toast("Zapisano")};
 $("#ghRepo").value=GH().repo;
@@ -259,10 +260,12 @@ $("#syncNow").onclick=()=>sync();
 $("#ver").textContent="Mapa okazji 1."+BUILD;
 
 /* ---- start ---- */
-const SEED=[["pulaski","Fundacja Pułaskiego","#e3120b"],["creotech","Creotech Instruments","#2e6f8e"],["gis","GIS Partners","#2f7a4f"],["omenaa","Fundacja Omenaa","#b8860b"],["wb","WB Group","#6b4c9a"],["draba","Kancelaria Draba","#1f8a78"],["sobieski","Instytut Sobieskiego","#8a5a3c"],["kig","KIG","#c2410c"],["znajomi","Znajomi i sieć kontaktów","#4a5a68"],["wydarzenia","Konferencje i wydarzenia","#b0466e"]];
+const SEEDED=["pulaski","creotech","gis","omenaa","wb","draba","sobieski","kig","znajomi","wydarzenia"];
 derive();renderAll();route();drawKey();drawSync();
-{let add=false;for(const[i,[id,name,color]]of SEED.entries())if(!DB.sources[id]){DB.sources[id]={name,kind:"moje",color,created:"2026-12-11T19:00:0"+i+"Z",updated:"2026-12-11T19:00:00Z"};add=true}if(add){persist();derive();renderAll();dirty=true}}
+let cleaned=false;try{cleaned=localStorage.getItem("ok_noseed")==="1"}catch(e){}
+function dropSeeds(){if(cleaned)return;let n=0;for(const id of SEEDED){const r=DB.sources[id];if(r&&!r.deleted&&!S.deals.some(d=>d.sourceId===id)){DB.sources[id]={deleted:true,updated:new Date().toISOString()};n++}}
+ cleaned=true;try{localStorage.setItem("ok_noseed","1")}catch(e){}if(n)changed()}
 addEventListener("online",()=>{drawSync();sync(true)});addEventListener("offline",drawSync);
 if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#propozycje")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
-sync(true);setInterval(()=>sync(true),5*60000);
+sync(true).then(dropSeeds);if(!GH().tok)dropSeeds();setInterval(()=>sync(true),5*60000);
 }
