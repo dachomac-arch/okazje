@@ -24,7 +24,7 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,40);
 /* ---- mapa ---- */
 const svg=$("#map");
 let grp=localStorage.getItem("ok_grp")||"cat";
-function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;$("#mapEmpty").hidden=!!S.deals.length;
+function draw(){const sec=$("#mapSec");if(sec)sec.hidden=!S.deals.length;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
  const key=d=>grp==="cat"?(d.category||"Bez kategorii"):(srcOf(d.sourceId)?d.sourceId:"_");
  const nameOf=k=>grp==="cat"?k:((srcOf(k)||{}).name||"Bez źródła");
  const hubCol=k=>grp==="cat"?"var(--slate)":colOf(k);
@@ -260,6 +260,9 @@ $("#syncNow").onclick=()=>sync();
 $("#ver").textContent="Mapa okazji 1."+BUILD;
 
 /* ---- start ---- */
+{let done=false;try{done=localStorage.getItem("ok_reset1")==="1"}catch(e){}
+ if(!done){const now=new Date().toISOString();for(const c of Object.keys(COLS))for(const id of Object.keys(DB[c]||{}))DB[c][id]={deleted:true,updated:now};
+  try{localStorage.setItem("ok_reset1","1");localStorage.setItem("ok_noseed2","1")}catch(e){}persist();dirty=true;try{localStorage.setItem("ok_dirty","1")}catch(e){}}}
 const SEEDED=["pulaski","creotech","gis","omenaa","wb","draba","sobieski","kig","znajomi","wydarzenia"];
 derive();renderAll();route();drawKey();drawSync();
 let cleaned=false;try{cleaned=localStorage.getItem("ok_noseed2")==="1"}catch(e){}
