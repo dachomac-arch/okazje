@@ -95,27 +95,30 @@ main.band{padding-bottom:calc(var(--bot) + 40px)}
 .sync{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;margin-top:6px}
 .sync i{width:8px;height:8px;border-radius:50%;background:#2f7a4f;display:inline-block}.sync i.off{background:#b8860b}.sync i.err{background:var(--red)}
 .card .f input{font-size:16px}
+.figbar{margin-bottom:8px}.seg{display:inline-flex;background:var(--panel);border-radius:4px;padding:3px}.seg button{border:0;background:none;padding:6px 12px;min-height:36px;border-radius:3px;font-size:14px;font-weight:500;color:var(--mut)}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}
+.fig .grp{font:600 13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 </style></head>
 <body>
 <header class="band"><div class="wrap">
  <span class="tab-red">Notatnik doradcy</span><div class="sync" id="sync"><i></i><span>…</span></div>
- <div class="top"><h1>Mapa okazji: propozycje, źródła i to, co można z nich zbudować razem</h1>
-  <button class="btn red" id="addBtn">Dodaj propozycję</button></div>
+ <div class="top"><h1>Mapa okazji</h1>
+  <button class="btn red" id="addBtn">Dodaj okazję</button></div>
  <div class="stats" id="stats"></div>
 </div></header>
 <section class="band" style="padding-top:0"><div class="wrap">
- <div class="fig" id="fig"><svg id="map" role="img" aria-label="Mapa źródeł, propozycji i synergii"></svg><div class="empty" id="mapEmpty">Mapa pokaże twoje źródła, propozycje i nici synergii, gdy dodasz pierwsze propozycje.</div></div>
+ <div class="figbar"><div class="seg" id="grpSeg"><button data-g="cat" class="on">Według kategorii</button><button data-g="src">Według źródła</button></div></div>
+ <div class="fig" id="fig"><svg id="map" role="img" aria-label="Mapa źródeł, propozycji i synergii"></svg><div class="empty" id="mapEmpty">Mapa wypełni się, gdy dodasz pierwsze okazje. Kolor kropki to źródło, czerwona nić to synergia.</div></div>
  <div class="legend" id="legend"></div>
 </div></section>
-<nav class="nav" id="nav"><a href="#skrzynka">Skrzynka <span class="chip" id="inCount" hidden></span></a><a href="#propozycje">Propozycje</a><a href="#synergie">Synergie</a><a href="#terminy">Terminy</a><a href="#asystent">Asystent</a><a href="#zrodla">Źródła</a><a href="#ustawienia">Ustawienia</a></nav>
+<nav class="nav" id="nav"><span id="inCount" hidden></span><a href="#propozycje">Propozycje</a><a href="#synergie">Synergie</a><a href="#terminy">Terminy</a><a href="#asystent">Asystent</a><a href="#zrodla">Źródła</a><a href="#ustawienia">Ustawienia</a></nav>
 <main class="band"><div class="wrap">
- <section class="view" id="v-skrzynka">
+ <section class="view" id="v-skrzynka" hidden>
   <p class="note" style="margin-top:0">Propozycje wyłowione z twojej poczty w Outlooku i z WhatsAppa. Sprawdź je i dodaj do bazy albo odrzuć.</p>
   <div class="tools"><select id="fIn"><option value="nowa">Do przejrzenia</option><option value="dodana">Dodane</option><option value="odrzucona">Odrzucone</option></select></div>
   <div class="grid" id="inbox"></div>
  </section>
  <section class="view" id="v-propozycje">
-  <div class="tools"><input id="q" type="search" placeholder="Szukaj po firmie, kraju, opisie, osobie"><select id="fSrc"></select><select id="fSt"></select></div>
+  <div class="tools"><input id="q" type="search" placeholder="Szukaj po firmie, kraju, opisie, osobie"><select id="fCat"></select><select id="fSrc"></select><select id="fSt"></select></div>
   <div class="grid" id="deals"></div>
  </section>
  <section class="view" id="v-synergie">

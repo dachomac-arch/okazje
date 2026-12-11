@@ -7,6 +7,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const safeUrl=u=>/^https:\/\//.test(String(u||""))?String(u):"";
 const STATUS=["Nowa","W rozmowach","Czeka na mnie","Czeka na nich","Wstrzymana","Zamknięta sukcesem","Odrzucona"];
 const TYPES=["Sprzedaż","Partnerstwo","Inwestycja","Finansowanie","Przetarg","Wydarzenie","Doradztwo","Inne"];
+const CATS=["Kosmos i satelity","Obronność i bezpieczeństwo","Energetyka","Geoinformacja i dane","Technologie cyfrowe","Infrastruktura i budownictwo","Finanse i inwestycje","Rząd i instytucje","Organizacje międzynarodowe","Fundacje i filantropia","Media i komunikacja","Nauka i edukacja","Wydarzenia i konferencje","Inne"];
 const COLORS=["#2e6f8e","#e3120b","#b8860b","#2f7a4f","#6b4c9a","#1f8a78","#8a5a3c","#b0466e","#4a5a68","#c46a1a"];
 const PROFILE="Maciej Dachowski, Warszawa. Dyrektor programu polityki zagranicznej w Fundacji im. Kazimierza Pułaskiego (koordynuje Warsaw Security Forum), doradca zarządu Creotech Instruments ds. rynków pozaeuropejskich (sektor kosmiczny, obserwacja Ziemi, SAR), współpracuje z GIS Partners (geoinformatyka, przetargi), Fundacją Omenaa (Afryka, Ghana, filantropia), WB Group (obronność), Kancelarią Draba (zgodność, sprawy rządowe) i Instytutem Sobieskiego. Regiony: Azja Środkowa, Kaukaz, Ukraina, Zatoka, Afryka, Azja Południowo-Wschodnia, Ameryka Łacińska. Wcześniej ONZ, OBWE i dyplomacja.";
 const STYLE="Pisz po polsku, rzeczowo, bez myślników i dwukropków jako interpunkcji, bez pogrubień. Oceny stopniuj.";
@@ -22,35 +23,40 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,40);
 
 /* ---- mapa ---- */
 const svg=$("#map");
-function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
- const srcs=S.sources.filter(s=>S.deals.some(d=>d.sourceId===s.id));$("#mapEmpty").hidden=!!S.deals.length;
- const cx=W/2,cy=H/2,R=Math.min(W*.36,H*.34),pos={},parts=[];
- srcs.forEach((s,i)=>{const a=-Math.PI/2+i*2*Math.PI/Math.max(1,srcs.length);const hx=cx+R*Math.cos(a)*(W>H?1.25:1),hy=cy+R*Math.sin(a);pos["s"+s.id]=[hx,hy,a];
-  const ds=S.deals.filter(d=>d.sourceId===s.id);const r=Math.min(R*.55,46+ds.length*3),step=Math.min(0.5,2.4/Math.max(1,ds.length));
-  ds.forEach((d,j)=>{const b=a+Math.PI+(j-(ds.length-1)/2)*step;pos[d.id]=[hx+r*Math.cos(b),hy+r*Math.sin(b)]})});
+let grp=localStorage.getItem("ok_grp")||"cat";
+function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;$("#mapEmpty").hidden=!!S.deals.length;
+ const key=d=>grp==="cat"?(d.category||"Bez kategorii"):(srcOf(d.sourceId)?d.sourceId:"_");
+ const nameOf=k=>grp==="cat"?k:((srcOf(k)||{}).name||"Bez źródła");
+ const hubCol=k=>grp==="cat"?"var(--slate)":colOf(k);
+ const keys=[...new Set(S.deals.map(key))].sort((x,y)=>S.deals.filter(d=>key(d)===y).length-S.deals.filter(d=>key(d)===x).length);
+ const cx=W/2,cy=H/2,R=keys.length>1?Math.min(W*.36,H*.34):0,pos={},parts=[],hubs={};
+ keys.forEach((k,i)=>{const a=-Math.PI/2+i*2*Math.PI/Math.max(1,keys.length);const hx=cx+R*Math.cos(a)*(W>H?1.25:1),hy=cy+R*Math.sin(a);hubs[k]=[hx,hy,a];
+  const ds=S.deals.filter(d=>key(d)===k);const r=Math.min(Math.max(R*.55,60),46+ds.length*3),step=keys.length>1?Math.min(0.5,2.4/Math.max(1,ds.length)):2*Math.PI/Math.max(1,ds.length);
+  ds.forEach((d,j)=>{const b=keys.length>1?a+Math.PI+(j-(ds.length-1)/2)*step:j*step;pos[d.id]=[hx+r*Math.cos(b),hy+r*Math.sin(b)]})});
  for(const y of S.syns){if(y.status==="odrzucona")continue;const p=(y.ids||[]).map(i=>pos[i]).filter(Boolean);
-  for(let i=1;i<p.length;i++){const[a1,b1]=p[0],[a2,b2]=p[i];parts.push(`<path d="M${a1} ${b1} Q${cx} ${cy} ${a2} ${b2}" fill="none" stroke="#e3120b" stroke-width="${y.status==="warto"?2.6:1.4}" stroke-opacity="${y.status==="warto"?.9:.55}"/>`)}}
- srcs.forEach(s=>{const[hx,hy]=pos["s"+s.id];for(const d of S.deals.filter(d=>d.sourceId===s.id)){const[x,y]=pos[d.id];parts.push(`<line x1="${hx}" y1="${hy}" x2="${x}" y2="${y}" stroke="${colOf(s.id)}" stroke-opacity=".35"/>`)}});
- for(const d of S.deals){const p=pos[d.id];if(!p)continue;const hot=d.status==="Czeka na mnie";parts.push(`<circle data-d="${esc(d.id)}" cx="${p[0]}" cy="${p[1]}" r="${hot?9:7.5}" fill="${colOf(d.sourceId)}" stroke="${hot?"#e3120b":"var(--bg)"}" stroke-width="${hot?3:2}" style="cursor:pointer"><title>${esc(d.title)}</title></circle>`)}
- srcs.forEach(s=>{const[hx,hy,a]=pos["s"+s.id];const n=W<520?s.name.replace(/^(Fundacja|Instytut|Kancelaria|Grupa)\s+/i,"").split(" ")[0]:s.name;const narrow=W<520,left=!narrow&&Math.cos(a)<-0.2,right=!narrow&&Math.cos(a)>0.2;
-  parts.push(`<circle cx="${hx}" cy="${hy}" r="15" fill="${colOf(s.id)}"/><text x="${hx+(right?20:left?-20:0)}" y="${hy+((narrow||Math.abs(Math.cos(a))<=0.2)?(Math.sin(a)<0.3?-22:32):5)}" text-anchor="${right?"start":left?"end":"middle"}" font-size="${W<520?12:14}" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--panel)" stroke-width="4">${esc(n)}</text>`)});
+  for(let i=1;i<p.length;i++){const[a1,b1]=p[0],[a2,b2]=p[i];parts.push(`<path d="M${a1} ${b1} Q${cx} ${cy} ${a2} ${b2}" fill="none" stroke="#e3120b" stroke-width="${1+(y.score||3)*(y.status==="warto"?.7:.4)}" stroke-opacity="${y.status==="warto"?.9:.55}"/>`)}}
+ keys.forEach(k=>{const[hx,hy]=hubs[k];for(const d of S.deals.filter(d=>key(d)===k)){const[x,y]=pos[d.id];parts.push(`<line x1="${hx}" y1="${hy}" x2="${x}" y2="${y}" stroke="${hubCol(k)}" stroke-opacity=".3"/>`)}});
+ for(const d of S.deals){const p=pos[d.id];if(!p)continue;const hot=d.status==="Czeka na mnie";parts.push(`<circle data-d="${esc(d.id)}" cx="${p[0]}" cy="${p[1]}" r="${hot?9:7.5}" fill="${colOf(d.sourceId)}" stroke="${hot?"#e3120b":"var(--bg)"}" stroke-width="${hot?3:2}" style="cursor:pointer"><title>${esc(d.company||d.title)}</title></circle>`)}
+ keys.forEach(k=>{const[hx,hy,a]=hubs[k];let n=nameOf(k);if(W<520&&grp==="src")n=n.replace(/^(Fundacja|Instytut|Kancelaria|Grupa)\s+/i,"").split(" ").slice(0,2).join(" ");const narrow=W<520,left=!narrow&&Math.cos(a)<-0.2,right=!narrow&&Math.cos(a)>0.2;
+  const hw=n.length*3.6+6,tx=narrow?Math.min(W-hw,Math.max(hw,hx)):hx+(right?18:left?-18:0);parts.push(`<circle cx="${hx}" cy="${hy}" r="13" fill="${hubCol(k)}"/><text class="grp" x="${tx}" y="${hy+((narrow||Math.abs(Math.cos(a))<=0.2)?(Math.sin(a)<0.3?-20:30):5)}" text-anchor="${right?"start":left?"end":"middle"}">${esc(n)}</text>`)});
  svg.innerHTML=parts.join("");svg.querySelectorAll("[data-d]").forEach(c=>c.onclick=()=>openDeal(c.dataset.d))}
+$$("#grpSeg button").forEach(b=>{b.classList.toggle("on",b.dataset.g===grp);b.onclick=()=>{grp=b.dataset.g;localStorage.setItem("ok_grp",grp);$$("#grpSeg button").forEach(x=>x.classList.toggle("on",x===b));draw()}});
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
 /* ---- widoki ---- */
 function renderStats(){const open=S.deals.filter(d=>!["Zamknięta sukcesem","Odrzucona"].includes(d.status));const mine=S.deals.filter(d=>d.status==="Czeka na mnie").length;
  const nin=S.inbox.filter(x=>(x.status||"nowa")==="nowa").length;$("#inCount").hidden=!nin;$("#inCount").textContent=nin;
- $("#stats").innerHTML=[["Do przejrzenia z poczty i WhatsAppa",nin],["Propozycje w toku",open.length],["Czeka na ciebie",mine],["Synergie do oceny",S.syns.filter(y=>y.status==="nowa").length],["Źródła",S.sources.length]].map(([l,v])=>`<div><b>${v}</b>${esc(l)}</div>`).join("");
+ $("#stats").innerHTML=[["Okazje w toku",open.length],["Czeka na ciebie",mine],["Synergie do oceny",S.syns.filter(y=>y.status==="nowa").length],["Źródła",S.sources.length]].map(([l,v])=>`<div><b>${v}</b>${esc(l)}</div>`).join("");
  $("#legend").innerHTML=S.sources.filter(s=>S.deals.some(d=>d.sourceId===s.id)).map(s=>`<span><i style="background:${colOf(s.id)}"></i>${esc(s.name)}</span>`).join("")+(S.syns.length?`<span><i style="background:#e3120b;border-radius:0;height:3px;width:16px"></i>synergia</span>`:"")}
-function fillSelects(){const v=$("#fSrc").value,w=$("#fSt").value;$("#fSrc").innerHTML=`<option value="">Wszystkie źródła</option>`+S.sources.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");$("#fSrc").value=v;
+function fillSelects(){const v=$("#fSrc").value,w=$("#fSt").value,c=$("#fCat").value;$("#fCat").innerHTML=`<option value="">Wszystkie kategorie</option>`+CATS.map(x=>`<option>${x}</option>`).join("");$("#fCat").value=c;$("#fSrc").innerHTML=`<option value="">Wszystkie źródła</option>`+S.sources.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");$("#fSrc").value=v;
  $("#fSt").innerHTML=`<option value="">Każdy status</option>`+STATUS.map(s=>`<option>${s}</option>`).join("");$("#fSt").value=w}
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l");
-function dealHay(d){return norm([d.title,d.company,d.desc,d.country,d.sector,d.type,d.profile,(srcOf(d.sourceId)||{}).name,(d.people||[]).map(p=>[p.name,p.role,p.email].join(" ")).join(" ")].join(" "))}
-function dealCard(d){const s=srcOf(d.sourceId);return `<article class="card" data-d="${esc(d.id)}"><div class="meta"><span class="src" style="color:${colOf(d.sourceId)}">${esc(s?s.name:"bez źródła")}</span><span class="chip st-${slug(d.status||"")}">${esc(d.status||"Nowa")}</span>${d.deadline?`<span>do ${esc(d.deadline)}</span>`:""}</div><h3>${esc(d.title)}</h3><div class="meta">${[d.company,d.country,d.type].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("·")}</div>${d.desc?`<p class="desc">${esc(d.desc)}</p>`:""}</article>`}
-function renderDeals(){const q=norm($("#q").value.trim()),fs=$("#fSrc").value,ft=$("#fSt").value;
- let arr=[...S.deals].sort((a,b)=>(b.updated||"").localeCompare(a.updated||""));if(fs)arr=arr.filter(d=>d.sourceId===fs);if(ft)arr=arr.filter(d=>d.status===ft);
+function dealHay(d){return norm([d.title,d.category,d.company,d.desc,d.country,d.sector,d.type,d.profile,(srcOf(d.sourceId)||{}).name,(d.people||[]).map(p=>[p.name,p.role,p.email].join(" ")).join(" ")].join(" "))}
+function dealCard(d){const s=srcOf(d.sourceId);return `<article class="card" data-d="${esc(d.id)}"><div class="meta"><span class="src" style="color:${colOf(d.sourceId)}">${esc(s?s.name:"bez źródła")}</span><span class="chip st-${slug(d.status||"")}">${esc(d.status||"Nowa")}</span>${d.deadline?`<span>do ${esc(d.deadline)}</span>`:""}</div><h3>${esc(d.title)}</h3><div class="meta">${[d.category,d.company,d.country,d.type].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("·")}</div>${d.desc?`<p class="desc">${esc(d.desc)}</p>`:""}</article>`}
+function renderDeals(){const q=norm($("#q").value.trim()),fs=$("#fSrc").value,ft=$("#fSt").value,fc=$("#fCat").value;
+ let arr=[...S.deals].sort((a,b)=>(b.updated||"").localeCompare(a.updated||""));if(fs)arr=arr.filter(d=>d.sourceId===fs);if(ft)arr=arr.filter(d=>d.status===ft);if(fc)arr=arr.filter(d=>d.category===fc);
  if(q)arr=arr.filter(d=>q.split(/\s+/).every(w=>dealHay(d).includes(w)));
- $("#deals").innerHTML=arr.length?arr.map(dealCard).join(""):`<p class="note">${S.deals.length?"Nic nie pasuje do filtrów.":"Nie ma jeszcze propozycji. Dodaj pierwszą przyciskiem u góry."}</p>`;
+ $("#deals").innerHTML=arr.length?arr.map(dealCard).join(""):`<p class="note">${S.deals.length?"Nic nie pasuje do filtrów.":"Nie ma jeszcze okazji. Dodaj pierwszą przyciskiem u góry albo poproś Claude'a w czacie, wtedy pojawi się tu po synchronizacji."}</p>`;
  $$("#deals [data-d]").forEach(c=>c.onclick=()=>openDeal(c.dataset.d))}
 function synCard(y){const ds=(y.ids||[]).map(dealOf).filter(Boolean);return `<article class="card syn"><div class="meta"><span class="score">${"●".repeat(Math.max(1,Math.min(5,y.score||3)))}</span><span class="chip">${y.status==="warto"?"Warto":y.status==="odrzucona"?"Odrzucona":"Nowa"}</span></div><h3>${esc(y.title)}</h3>
  <div class="meta">${ds.map(d=>`<a href="#propozycje" data-open="${esc(d.id)}" style="color:${colOf(d.sourceId)}">${esc(d.title)}</a>`).join(" + ")}</div>
@@ -80,8 +86,8 @@ function takeIn(id){const x=S.inbox.find(y=>y.id===id);if(!x)return;const p=x.pr
  cur={status:"Nowa",type:TYPES.includes(p.type)?p.type:"Partnerstwo",sourceId:p.sourceId&&srcOf(p.sourceId)?p.sourceId:(S.sources[0]||{}).id,title:p.title||x.subject||"",company:p.company||"",url:p.url||"",desc:p.desc||x.excerpt||"",country:p.country||"",sector:p.sector||"",deadline:p.deadline||"",next:p.next||"",people:p.people||[],origin:`${x.channel}, ${x.where||""}, ${x.from||""}, ${String(x.date||"").slice(0,10)}`};
  drawSheet();$("#side").classList.add("on")}
 function renderAll(){renderStats();renderInbox();fillSelects();renderDeals();renderSyns();renderDues();renderSrcs();draw()}
-$("#q").oninput=renderDeals;$("#fSrc").onchange=renderDeals;$("#fSt").onchange=renderDeals;$("#fSyn").onchange=renderSyns;
-function route(){const h=(location.hash||"#propozycje").slice(1);const v=["skrzynka","propozycje","synergie","terminy","asystent","zrodla","ustawienia"].includes(h)?h:(S.inbox.some(x=>(x.status||"nowa")==="nowa")?"skrzynka":"propozycje");
+$("#q").oninput=renderDeals;$("#fCat").onchange=renderDeals;$("#fSrc").onchange=renderDeals;$("#fSt").onchange=renderDeals;$("#fSyn").onchange=renderSyns;
+function route(){const h=(location.hash||"#propozycje").slice(1);const v=["propozycje","synergie","terminy","asystent","zrodla","ustawienia"].includes(h)?h:"propozycje";
  $$(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));$$("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v))}
 addEventListener("hashchange",route);route();
 
@@ -139,9 +145,10 @@ $("#side").onclick=e=>{if(e.target.id==="side")closeSheet()};addEventListener("k
 const opt=(arr,v)=>arr.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("");
 function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).includes(d.id)&&y.status!=="odrzucona");
  $("#sheet").innerHTML=`<button class="x" id="xx" aria-label="Zamknij">×</button><div class="meta"><span class="src" style="color:${colOf(d.sourceId)}">${esc((srcOf(d.sourceId)||{}).name||"")}</span>${d.created?`<span>dodano ${esc(d.created.slice(0,10))}</span>`:""}${d.origin?`<span>z ${esc(d.origin)}</span>`:""}</div>
- <h2>${esc(d.title||"Nowa propozycja")}</h2>
+ <h2>${esc(d.title||"Nowa okazja")}</h2>
  <div class="f"><label for="e_title">Tytuł</label><input id="e_title" value="${esc(d.title)}" placeholder="Co to za propozycja"></div>
- <div class="two"><div class="f"><label for="e_src">Źródło</label><select id="e_src">${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
+ <div class="f"><label for="e_category">Kategoria</label><select id="e_category"><option value="">Wybierz</option>${opt(CATS,d.category)}</select></div>
+ <div class="two"><div class="f"><label for="e_src">Skąd mam</label><select id="e_src">${S.sources.map(s=>`<option value="${esc(s.id)}" ${s.id===d.sourceId?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div>
  <div class="f"><label for="e_company">Firma lub instytucja</label><input id="e_company" value="${esc(d.company)}"></div></div>
  <div class="f"><label for="e_url">Link do firmy lub propozycji</label><div style="display:flex;gap:6px"><input id="e_url" value="${esc(d.url)}" placeholder="https://"><button class="btn sm ghost" id="fromUrl" >Uzupełnij z linku</button></div></div>
  <div class="f"><label for="e_desc">Opis</label><textarea id="e_desc">${esc(d.desc)}</textarea><div><button class="mic" id="descMic" >Dyktuj opis</button></div></div>
@@ -160,7 +167,7 @@ function drawSheet(){const d=cur;const synsOf=S.syns.filter(y=>(y.ids||[]).inclu
  $("#saveD").onclick=saveDeal;if($("#delD"))$("#delD").onclick=delDeal;if($("#synD"))$("#synD").onclick=()=>findSyn(cur.id);if($("#funD"))$("#funD").onclick=()=>findFunding(cur.id);
  $("#fromUrl").onclick=fromUrl;micFor($("#descMic"),txt=>{const a=$("#e_desc");a.value=(a.value?a.value+" ":"")+txt})}
 const pplRow=(p,i)=>`<div class="ppl" data-p="${i}"><input placeholder="Imię i nazwisko" data-k="name" value="${esc(p.name)}"><input placeholder="Rola" data-k="role" value="${esc(p.role)}"><input placeholder="E-mail" data-k="email" value="${esc(p.email)}"><input placeholder="Telefon" data-k="phone" value="${esc(p.phone)}"><button data-rm="${i}" aria-label="Usuń osobę">×</button></div>`;
-function readForm(){for(const k of ["title","company","url","desc","country","sector","type","status","deadline","value","next"])cur[k]=$("#e_"+k).value.trim();cur.sourceId=$("#e_src").value;
+function readForm(){for(const k of ["title","category","company","url","desc","country","sector","type","status","deadline","value","next"])cur[k]=$("#e_"+k).value.trim();cur.sourceId=$("#e_src").value;
  cur.people=$$("#ppl .ppl").map(r=>Object.fromEntries($$(`#ppl [data-p="${r.dataset.p}"] input`).map(i=>[i.dataset.k,i.value.trim()]))).filter(p=>p.name||p.email||p.phone)}
 async function saveDeal(){readForm();if(!cur.title){toast("Wpisz tytuł");return}const isNew=!cur.id;const {id,...body}=cur;const nid=await save("deals",id,body);if(!nid)return;cur.id=nid;toast("Zapisano");if(isNew&&fromInbox){await save("inbox",fromInbox,{status:"dodana",dealId:nid});fromInbox=null}
  if(isNew&&AI()&&navigator.onLine){drawSheet();findSyn(nid)}else drawSheet()}
@@ -168,7 +175,7 @@ async function delDeal(){const b=$("#delD");if(b.dataset.c!=="1"){b.dataset.c="1
  remove("deals",cur.id);toast("Usunięto");closeSheet()}
 function aiBusy(m){const o=$("#aiOut");if(o)o.innerHTML=`<p class="busy">${esc(m)}</p>`}
 function aiDone(m){const o=$("#aiOut");if(o)o.innerHTML=m?`<div class="sec"><div class="ai">${esc(m)}</div></div>`:""}
-const brief=d=>({id:d.id,tytul:d.title,zrodlo:(srcOf(d.sourceId)||{}).name,firma:d.company,kraj:d.country,branza:d.sector,rodzaj:d.type,status:d.status,termin:d.deadline,opis:(d.desc||"").slice(0,500),o_firmie:(d.profile||"").slice(0,300),osoby:(d.people||[]).map(p=>p.name+(p.role?" ("+p.role+")":"")).join(", ")});
+const brief=d=>({id:d.id,tytul:d.title,kategoria:d.category,zrodlo:(srcOf(d.sourceId)||{}).name,firma:d.company,kraj:d.country,branza:d.sector,rodzaj:d.type,status:d.status,termin:d.deadline,opis:(d.desc||"").slice(0,500),o_firmie:(d.profile||"").slice(0,300),osoby:(d.people||[]).map(p=>p.name+(p.role?" ("+p.role+")":"")).join(", ")});
 
 /* ---- Claude: link, synergie, finansowanie ---- */
 const MODEL="claude-sonnet-5-5";
@@ -186,8 +193,8 @@ function pageText(html){const d=new DOMParser().parseFromString(String(html),"te
  const meta=[...d.querySelectorAll('meta[name="description"],meta[property="og:description"]')].map(m=>m.content).join(" ");return((d.title||"")+"\n"+meta+"\n"+(d.body?d.body.innerText||d.body.textContent:"")).replace(/\s+/g," ").slice(0,15000)}
 async function fromUrl(){readForm();const u=safeUrl(cur.url)||(/^http:\/\//.test(cur.url)?cur.url:"");if(!u){toast("Wklej link do strony firmy");return}if(!needAI())return;aiBusy("Czytam stronę…");
  try{let page="";try{page=pageText(await http(u,{type:"text",headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) MapaOkazji"}}))}catch(e){}
-  const j=await askJSON(`${STYLE}\nUzupełnij dane firmy dla notatnika okazji biznesowych. ${page?"Oprzyj się na treści strony poniżej.":"Strony nie udało się pobrać, sprawdź firmę w wyszukiwarce."} Zwróć wyłącznie JSON {"firma":"","kraj":"","branza":"","o_firmie":"3 do 5 zdań, czym się zajmuje, dla kogo, skala i co może być ciekawe dla doradcy z profilem: ${PROFILE.slice(0,300)}"}\nAdres ${u}\n${page}`,page?{}:{tools:[SEARCH]});
-  if(!cur.company&&j.firma)cur.company=j.firma;if(!cur.country&&j.kraj)cur.country=j.kraj;if(!cur.sector&&j.branza)cur.sector=j.branza;cur.profile=j.o_firmie||cur.profile;
+  const j=await askJSON(`${STYLE}\nUzupełnij dane firmy dla notatnika okazji biznesowych. ${page?"Oprzyj się na treści strony poniżej.":"Strony nie udało się pobrać, sprawdź firmę w wyszukiwarce."} Zwróć wyłącznie JSON {"firma":"","kraj":"","branza":"","kategoria":"jedna z: ${CATS.join(", ")}","o_firmie":"3 do 5 zdań, czym się zajmuje, dla kogo, skala i co może być ciekawe dla doradcy z profilem: ${PROFILE.slice(0,300)}"}\nAdres ${u}\n${page}`,page?{}:{tools:[SEARCH]});
+  if(!cur.company&&j.firma)cur.company=j.firma;if(!cur.country&&j.kraj)cur.country=j.kraj;if(!cur.sector&&j.branza)cur.sector=j.branza;if(!cur.category&&CATS.includes(j.kategoria))cur.category=j.kategoria;cur.profile=j.o_firmie||cur.profile;
   drawSheet();toast("Uzupełniono, sprawdź i zapisz")}
  catch(e){aiDone("Nie udało się. "+errTxt(e))}}
 async function findSyn(id,quiet){const d=dealOf(id);if(!d||!AI()||!navigator.onLine)return 0;const others=S.deals.filter(x=>x.id!==id&&x.status!=="Odrzucona");if(!others.length){if(!quiet)aiDone("To pierwsza propozycja w bazie, synergie pojawią się, gdy dojdą kolejne.");return 0}
@@ -213,7 +220,6 @@ $("#sug").innerHTML=SUG.map(s=>`<button>${esc(s)}</button>`).join("");$$("#sug b
 function bub(t,w){const d=document.createElement("div");d.className="b "+w;d.textContent=t;$("#log").append(d);d.scrollIntoView({block:"end",behavior:"smooth"});return d}
 const TOOLS=[
  {name:"szukaj_propozycji",description:"Szuka propozycji w bazie po słowach (firma, kraj, opis, osoba, źródło) albo zwraca wszystkie przy pustym zapytaniu.",input_schema:{type:"object",properties:{zapytanie:{type:"string"}}}},
- {name:"skrzynka",description:"Propozycje wyłowione z poczty i WhatsAppa, które czekają na przejrzenie.",input_schema:{type:"object",properties:{}}},
  {name:"synergie",description:"Lista zapisanych synergii z ocenami i statusem.",input_schema:{type:"object",properties:{}}},
  {name:"zapisz_synergie",description:"Zapisuje nową synergię między co najmniej dwiema propozycjami (podaj ich id).",input_schema:{type:"object",properties:{ids:{type:"array",items:{type:"string"}},tytul:{type:"string"},dlaczego:{type:"string"},pierwszy_krok:{type:"string"},finansowanie:{type:"string"},ocena:{type:"number"}},required:["ids","tytul","dlaczego"]}},
  {name:"zmien_propozycje",description:"Zmienia status, termin (RRRR-MM-DD) lub następny krok jednej propozycji. Używaj tylko na wyraźną prośbę.",input_schema:{type:"object",properties:{id:{type:"string"},status:{type:"string",enum:STATUS},termin:{type:"string"},nastepny_krok:{type:"string"}},required:["id"]}},
@@ -253,10 +259,10 @@ $("#syncNow").onclick=()=>sync();
 $("#ver").textContent="Mapa okazji 1."+BUILD;
 
 /* ---- start ---- */
-const SEED=[["pulaski","Fundacja Pułaskiego","#e3120b"],["creotech","Creotech Instruments","#2e6f8e"],["gis","GIS Partners","#2f7a4f"],["omenaa","Fundacja Omenaa","#b8860b"],["wb","WB Group","#6b4c9a"],["draba","Kancelaria Draba","#1f8a78"],["sobieski","Instytut Sobieskiego","#8a5a3c"]];
+const SEED=[["pulaski","Fundacja Pułaskiego","#e3120b"],["creotech","Creotech Instruments","#2e6f8e"],["gis","GIS Partners","#2f7a4f"],["omenaa","Fundacja Omenaa","#b8860b"],["wb","WB Group","#6b4c9a"],["draba","Kancelaria Draba","#1f8a78"],["sobieski","Instytut Sobieskiego","#8a5a3c"],["kig","KIG","#c2410c"],["znajomi","Znajomi i sieć kontaktów","#4a5a68"],["wydarzenia","Konferencje i wydarzenia","#b0466e"]];
 derive();renderAll();route();drawKey();drawSync();
-if(!S.sources.length&&!GH().tok){for(const[i,[id,name,color]]of SEED.entries())DB.sources[id]={name,kind:"moje",color,created:"2026-12-01T20:30:0"+i+"Z",updated:"2026-12-01T20:30:00Z"};persist();derive();renderAll()}
+{let add=false;for(const[i,[id,name,color]]of SEED.entries())if(!DB.sources[id]){DB.sources[id]={name,kind:"moje",color,created:"2026-12-11T19:00:0"+i+"Z",updated:"2026-12-11T19:00:00Z"};add=true}if(add){persist();derive();renderAll();dirty=true}}
 addEventListener("online",()=>{drawSync();sync(true)});addEventListener("offline",drawSync);
-if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#skrzynka")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
+if(P.App){P.App.addListener("resume",()=>sync(true));P.App.addListener("backButton",()=>{if($("#side").classList.contains("on"))closeSheet();else if((location.hash||"#propozycje")!=="#propozycje")location.hash="propozycje";else P.App.minimizeApp?P.App.minimizeApp():P.App.exitApp()})}
 sync(true);setInterval(()=>sync(true),5*60000);
 }
